@@ -12,6 +12,10 @@ class Base(DeclarativeBase):
 
 
 def _engine_for_url(url: str):
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgres://")
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
     if url.startswith("sqlite:") and url != "sqlite:///:memory:":
         db_part = make_url(url).database
         if db_part and db_part != ":memory:":

@@ -19,7 +19,7 @@ services:
       - key: SITE_ORIGINS
         sync: false
       - key: DATABASE_URL
-        value: sqlite:////var/data/warex.db
+        sync: false
       - key: UPLOAD_DIR
         value: /var/data/uploads
       - key: INIT_DATA_MAX_AGE_SECONDS
@@ -42,6 +42,8 @@ services:
       - key: ADMIN_ID
         sync: false
       - key: WEBAPP_URL
+        sync: false
+      - key: DATABASE_URL
         sync: false
       - key: SUPPORT_USERNAME
         value: Warex_shop
