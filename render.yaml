@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: warex-shop-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: WEBAPP_URL
+        sync: false
+      - key: MINI_APP_URL
+        sync: false
+      - key: SITE_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        value: sqlite:////var/data/warex.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: INIT_DATA_MAX_AGE_SECONDS
+        value: "86400"
+    disk:
+      name: warex-shop-data
+      mountPath: /var/data
+      sizeGB: 1
+  - type: worker
+    name: warex-shop-bot
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: WEBAPP_URL
+        sync: false
+      - key: SUPPORT_USERNAME
+        value: Warex_shop

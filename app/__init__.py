@@ -1,0 +1,1 @@
+"""WAREX SHOP application package."""
