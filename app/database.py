@@ -36,18 +36,30 @@ engine = _engine_for_url(get_settings().database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
-def ensure_telegram_product_photo_column() -> None:
-    """Add the bot photo reference to existing databases without losing products."""
+def ensure_runtime_columns() -> None:
+    """Add columns used by newer bot features to existing databases."""
+    new_columns = {
+        "products": {
+            "telegram_file_id": "VARCHAR(255)",
+            "owner_user_id": "INTEGER",
+            "owner_username": "VARCHAR(64)",
+        },
+        "orders": {
+            "payment_reported_at": "DATETIME",
+        },
+    }
     if engine.dialect.name == "sqlite":
         with engine.begin() as connection:
-            columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(products)")}
-            if "telegram_file_id" not in columns:
-                connection.exec_driver_sql("ALTER TABLE products ADD COLUMN telegram_file_id VARCHAR(255)")
+            for table, definitions in new_columns.items():
+                columns = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}
+                for column, sql_type in definitions.items():
+                    if column not in columns:
+                        connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
     elif engine.dialect.name == "postgresql":
         with engine.begin() as connection:
-            connection.exec_driver_sql(
-                "ALTER TABLE products ADD COLUMN IF NOT EXISTS telegram_file_id VARCHAR(255)"
-            )
+            for table, definitions in new_columns.items():
+                for column, sql_type in definitions.items():
+                    connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {sql_type}")
 
 
 def get_db():

@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import TelegramUser, admin_from_init_data, get_telegram_user
 from app.config import get_settings
-from app.database import Base, engine, ensure_telegram_product_photo_column, get_db
-from app.models import Order, Product
+from app.database import Base, engine, ensure_runtime_columns, get_db
+from app.models import CartItem, Order, Product, TradeChat
 from app.notifications import notify_new_order, notify_order_status
 from app.schemas import IdentityOut, OrderCreate, OrderOut, OrderStatusUpdate, ProductCreate, ProductOut, ProductPatch
 
@@ -22,7 +22,7 @@ settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
 Base.metadata.create_all(bind=engine)
-ensure_telegram_product_photo_column()
+ensure_runtime_columns()
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -154,7 +154,7 @@ def admin_products(_admin: TelegramUser = Depends(admin_from_init_data), db: Ses
 
 @app.post("/api/admin/products", response_model=ProductOut, status_code=201)
 def create_product(payload: ProductCreate, _admin: TelegramUser = Depends(admin_from_init_data), db: Session = Depends(get_db)):
-    product = Product(**payload.model_dump())
+    product = Product(**payload.model_dump(), owner_user_id=_admin.user_id)
     db.add(product)
     db.commit()
     db.refresh(product)
