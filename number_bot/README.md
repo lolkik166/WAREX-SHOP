@@ -1,6 +1,6 @@
 # WAREX Numbers bot
 
-Telegram bot and Mini App shop for phone number order requests. The website sends order data through Telegram Mini App `sendData`; the bot validates the Telegram sender, country, app, order type, rental duration, delivery method, and price before writing to the same SQLite database used by the bot. Client-provided prices and Telegram IDs are ignored.
+Telegram bot and Mini App shop for phone number order requests. The website opens the bot with a compact `/start` deep link, so orders work from the Main/Menu Mini App as well as a browser. The bot validates the Telegram sender, catalog selection, order type, rental duration, delivery method, and price before writing to the SQLite database. Client-provided prices and Telegram IDs are ignored.
 
 ## What it does
 
@@ -41,7 +41,7 @@ The bot creates `bot.db` beside `bot.py` on first run. Keep this file to preserv
 
 ## Channel subscription check
 
-Set `CHANNEL` to a resolvable public channel username (`@channel`) or numeric channel ID such as `-100...`. Add the bot as a channel administrator so Telegram allows it to check member status. `CHANNEL_URL` is the button users open. Invite links alone cannot be used by `getChatMember` to verify membership.
+Set `CHANNEL` to enable the join prompt and `CHANNEL_URL` to the channel's public link. After joining, users tap “Я подписался” to continue; the bot records this self-confirmation and does not need administrator rights in the channel. Telegram's Bot API only guarantees checking another user's membership when the bot is an administrator, so this button cannot independently prove that the user joined.
 
 ## GitHub Pages Mini App
 

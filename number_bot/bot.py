@@ -7,7 +7,6 @@ import re
 import sqlite3
 import time
 from pathlib import Path
-from urllib.parse import urlparse
 
 # aiogram's recursive RichTextUnion currently puts Pydantic's FailFast metadata
 # inside an Annotated union. Python requires that metadata to be hashable while
@@ -74,7 +73,8 @@ db = sqlite3.connect(BASE_DIR / "bot.db", check_same_thread=False, timeout=15)
 db.execute("PRAGMA busy_timeout=15000")
 db.execute("PRAGMA journal_mode=WAL")
 db.executescript("""
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, balance INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, balance INTEGER DEFAULT 0,
+  agreed INTEGER DEFAULT 0, channel_confirmed INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER,
   country TEXT, app TEXT, price INTEGER, method TEXT, status TEXT, created INTEGER,
   kind TEXT NOT NULL DEFAULT 'buy', duration_days INTEGER NOT NULL DEFAULT 0,
@@ -86,6 +86,11 @@ try:
     db.execute("ALTER TABLE users ADD COLUMN agreed INTEGER DEFAULT 0")
 except sqlite3.OperationalError:
     pass
+try:
+    db.execute("ALTER TABLE users ADD COLUMN channel_confirmed INTEGER DEFAULT 0")
+except sqlite3.OperationalError as exc:
+    if "duplicate column" not in str(exc).lower():
+        raise
 for column, definition in (
     ("kind", "TEXT NOT NULL DEFAULT 'buy'"),
     ("duration_days", "INTEGER NOT NULL DEFAULT 0"),
@@ -196,8 +201,7 @@ def apps_kb(code, page):
     return paged(items, page, 18, 2, lambda k: f"a:{code}:{k}", lambda p: f"ap:{code}:{p}", back="cp:0")
 
 
-GATE_TEXT = (f"Чтобы пользоваться ботом, подпишись на канал и нажми «Я подписался».\n\n"
-             f"Если ты уже вступил, но проверка не проходит, владелец должен добавить @{BOT_USERNAME} администратором канала.")
+GATE_TEXT = "Чтобы пользоваться ботом, подпишись на канал и нажми «Я подписался» 👇"
 
 
 def gate_kb():
@@ -208,41 +212,9 @@ def gate_kb():
     return kb.as_markup()
 
 
-async def is_subscribed(bot: Bot, uid: int) -> bool:
-    if not CHANNEL or uid == ADMIN_ID:
-        return True
-    channel_ref = normalize_channel_ref(CHANNEL)
-    if not channel_ref:
-        logger.error("CHANNEL must be @username or numeric channel ID; invite links cannot be checked")
-        return False
-    try:
-        mem = await bot.get_chat_member(channel_ref, uid)
-    except Exception as exc:
-        logger.warning("Telegram could not verify channel membership (%s); check CHANNEL and bot admin rights", type(exc).__name__)
-        return False
-    return mem.status in ("creator", "administrator", "member") or (
-        mem.status == "restricted" and getattr(mem, "is_member", False))
-
-
-def normalize_channel_ref(value: str) -> str | None:
-    raw = (value or "").strip()
-    if not raw:
-        return None
-    if re.fullmatch(r"-?\d+", raw):
-        return raw
-    candidate = raw
-    if raw.startswith(("https://", "http://", "t.me/")):
-        parsed = urlparse(raw if "://" in raw else "https://" + raw)
-        if parsed.netloc.lower() not in {"t.me", "www.t.me", "telegram.me", "www.telegram.me"}:
-            return None
-        parts = [part for part in parsed.path.split("/") if part]
-        if not parts or parts[0].startswith("+") or parts[0] == "joinchat":
-            return None
-        if parts[0] == "c" and len(parts) > 1 and parts[1].isdigit():
-            return "-100" + parts[1]
-        candidate = parts[0]
-    candidate = candidate.lstrip("@").strip()
-    return "@" + candidate if candidate else None
+def has_channel_confirmation(uid: int) -> bool:
+    row = q("SELECT channel_confirmed FROM users WHERE id=?", (uid,)).fetchone()
+    return bool(row and row[0])
 
 
 def is_agreed(uid: int) -> bool:
@@ -260,7 +232,7 @@ def offer_kb():
 
 
 class SubGate(BaseMiddleware):
-    """Порядок: 1) оферта, 2) подписка на канал, 3) меню."""
+    """Require agreement and the user's channel confirmation before bot actions."""
 
     async def __call__(self, handler, event, data):
         user = data.get("event_from_user")
@@ -272,7 +244,7 @@ class SubGate(BaseMiddleware):
         bot = data["bot"]
         if not is_agreed(user.id):
             text, kb = OFFER_TEXT, offer_kb()
-        elif not await is_subscribed(bot, user.id):
+        elif CHANNEL and not has_channel_confirmation(user.id):
             text, kb = GATE_TEXT, gate_kb()
         else:
             return await handler(event, data)
@@ -291,7 +263,7 @@ dp.callback_query.outer_middleware(SubGate())
 async def agree(c: CallbackQuery, bot: Bot):
     q("UPDATE users SET agreed=1 WHERE id=?", (c.from_user.id,))
     await c.message.delete()
-    if await is_subscribed(bot, c.from_user.id):
+    if not CHANNEL or has_channel_confirmation(c.from_user.id):
         await bot.send_message(c.from_user.id, "Спасибо! Выбирай в меню 👇", reply_markup=MENU)
     else:
         await bot.send_message(c.from_user.id, GATE_TEXT, reply_markup=gate_kb())
@@ -304,21 +276,121 @@ async def check_sub(c: CallbackQuery, bot: Bot):
         await c.message.delete()
         await bot.send_message(c.from_user.id, OFFER_TEXT, reply_markup=offer_kb())
         return await c.answer()
-    if not await is_subscribed(bot, c.from_user.id):
-        return await c.answer(
-            "Подписка пока не подтверждена. Если ты уже вступил, попроси владельца добавить бота администратором канала.",
-            show_alert=True,
-        )
+    q("UPDATE users SET channel_confirmed=1 WHERE id=?", (c.from_user.id,))
     await c.message.delete()
-    await bot.send_message(c.from_user.id, "Спасибо за подписку! Выбирай в меню 👇", reply_markup=MENU)
+    await bot.send_message(
+        c.from_user.id,
+        "Спасибо за подписку! Доступ открыт 👇\nЕсли заявка из магазина только что не прошла, отправь её ещё раз.",
+        reply_markup=MENU,
+    )
     await c.answer()
 
 
+async def submit_start_order(m: Message, payload: str, bot: Bot):
+    match = re.fullmatch(r"o_([A-Z]{2})([0-9a-f]{2})([br])(\d{2})([sc])([a-f0-9]{16})", payload)
+    if not match:
+        return await m.answer("Ссылка на заказ повреждена. Вернись в магазин и создай заявку заново.", reply_markup=MENU)
+    country, app_hex, kind_code, days_text, receive_code, nonce = match.groups()
+    app_index, days = int(app_hex, 16), int(days_text)
+    if country not in CMAP or not 0 <= app_index < len(APPS):
+        return await m.answer("Такой страны или приложения нет в каталоге. Создай заявку заново.", reply_markup=MENU)
+    kind = "rent" if kind_code == "r" else "buy"
+    receive_method = "call" if receive_code == "c" else "sms"
+    if (kind == "rent" and not 1 <= days <= 30) or (kind == "buy" and days != 0):
+        return await m.answer("Срок аренды в заявке указан неверно. Создай её заново.", reply_markup=MENU)
+
+    user = m.from_user
+    app = APPS[app_index]
+    price = RENT_PRICE_PER_DAY * days if kind == "rent" else PRICES.get(app, DEFAULT_PRICE)
+    request_id = f"start:{user.id}:{nonce}"
+    db.execute("INSERT OR IGNORE INTO users(id,name) VALUES(?,?)", (user.id, user.full_name))
+    db.commit()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        existing = db.execute(
+            "SELECT id,user_id,status FROM orders WHERE web_request_id=?",
+            (request_id,),
+        ).fetchone()
+        if existing:
+            db.rollback()
+            if existing[1] != user.id:
+                return await m.answer("Эта ссылка не принадлежит твоему аккаунту. Создай новую заявку.", reply_markup=MENU)
+            return await m.answer(
+                f"✅ Заявка #{existing[0]} уже обработана и второй раз не списана.\n"
+                f"Статус: {STATUS.get(existing[2], existing[2])}.",
+                reply_markup=MENU,
+            )
+        balance_row = db.execute("SELECT balance FROM users WHERE id=?", (user.id,)).fetchone()
+        balance = int(balance_row[0]) if balance_row else 0
+        if balance < price:
+            db.rollback()
+            kb = InlineKeyboardBuilder()
+            kb.button(text="➕ Пополнить баланс (от 50 ₽)", callback_data="topup")
+            kb.adjust(1)
+            return await m.answer(
+                f"Для заявки нужно {price} ₽, на балансе {balance} ₽.\n"
+                "Пополнить можно от 50 ₽; после подтверждения владельцем вернись в магазин и отправь заявку ещё раз.",
+                reply_markup=kb.as_markup(),
+            )
+        order_id = db.execute(
+            "INSERT INTO orders(user_id,country,app,price,method,status,created,kind,duration_days,receive_method,web_request_id) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (user.id, country, app, price, "balance", "wait", int(time.time()), kind, days, receive_method, request_id),
+        ).lastrowid
+        changed = db.execute(
+            "UPDATE users SET balance=balance-? WHERE id=? AND balance>=?",
+            (price, user.id, price),
+        ).rowcount
+        if not changed:
+            db.rollback()
+            return await m.answer("Баланс изменился. Обнови его в боте и отправь заявку ещё раз.", reply_markup=MENU)
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        existing = db.execute(
+            "SELECT id,user_id,status FROM orders WHERE web_request_id=?",
+            (request_id,),
+        ).fetchone()
+        if existing and existing[1] == user.id:
+            return await m.answer(
+                f"✅ Заявка #{existing[0]} уже создана. Статус: {STATUS.get(existing[2], existing[2])}.",
+                reply_markup=MENU,
+            )
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Could not save Mini App start-link order for user %s", user.id)
+        return await m.answer("Не получилось сохранить заявку. Баланс не списан — отправь её ещё раз.", reply_markup=MENU)
+
+    order = get_order(order_id)
+    try:
+        await notify_admin(bot, order, user, "с баланса · Mini App")
+    except Exception as exc:
+        logger.warning("Order #%s saved but owner notification failed (%s)", order_id, type(exc).__name__)
+        return await m.answer(
+            f"Заявка #{order_id} сохранена, списано {price} ₽, но владельцу не удалось отправить уведомление. Напиши в поддержку.",
+            reply_markup=MENU,
+        )
+    balance_after = balance - price
+    receive_text = "SMS" if receive_method == "sms" else "звонок"
+    kind_text = f"Аренда на {days} дн." if kind == "rent" else "Покупка номера"
+    await m.answer(
+        f"✅ Заявка #{order_id} отправлена владельцу.\n"
+        f"{flag(country)} {CMAP[country]} · {html.escape(app)}\n"
+        f"{kind_text} · {receive_text}\n"
+        f"Списано {price} ₽. Остаток: {balance_after} ₽.\n\n"
+        "⏱️ После отправки номер действует 20 минут. Статус смотри в разделе «📜 История».",
+        reply_markup=MENU,
+    )
+
+
 @dp.message(CommandStart())
-async def start(m: Message, state: FSMContext):
+async def start(m: Message, state: FSMContext, bot: Bot):
     payload = (m.text or "").split(maxsplit=1)[1].split("@", 1)[0] if len((m.text or "").split(maxsplit=1)) > 1 else ""
     await state.clear()
     q("INSERT OR IGNORE INTO users(id,name) VALUES(?,?)", (m.from_user.id, m.from_user.full_name))
+    if payload.startswith("o_"):
+        return await submit_start_order(m, payload, bot)
     if payload == "topup":
         await state.set_state(St.topup_amount)
         return await m.answer(f"💳 Пополнение баланса\n\nМинимальная сумма — {MIN_TOPUP_RUB} ₽. Введи сумму пополнения:", reply_markup=MENU)
