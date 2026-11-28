@@ -43,6 +43,8 @@ ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
 PAY_DETAILS = os.getenv("PAY_DETAILS", "Телефон для перевода: +7 XXX XXX-XX-XX")
 DEFAULT_PRICE = int(os.getenv("DEFAULT_PRICE", "50"))
 RENT_PRICE_PER_DAY = int(os.getenv("RENT_PRICE_PER_DAY", "60"))
+MIN_TOPUP_RUB = 50
+NUMBER_LIFETIME_SECONDS = 20 * 60
 CHANNEL = os.getenv("CHANNEL", "")  # например @mychannel
 CHANNEL_URL = os.getenv("CHANNEL_URL", "")  # https://t.me/mychannel
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
@@ -64,7 +66,8 @@ PRICES = {}
 
 STATUS = {
     "new": "⏳ Не оплачен", "wait": "🕓 Ждёт подтверждения", "confirmed": "🔧 Выдаём номер",
-    "done": "✅ Выполнен", "cancelled": "❌ Отменён",
+    "number_sent": "📲 Номер отправлен · ждём код", "done": "✅ Выполнен",
+    "expired": "⌛ Время номера истекло", "cancelled": "❌ Отменён",
 }
 
 db = sqlite3.connect(BASE_DIR / "bot.db", check_same_thread=False, timeout=15)
@@ -75,7 +78,7 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, balance INTE
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER,
   country TEXT, app TEXT, price INTEGER, method TEXT, status TEXT, created INTEGER,
   kind TEXT NOT NULL DEFAULT 'buy', duration_days INTEGER NOT NULL DEFAULT 0,
-  receive_method TEXT NOT NULL DEFAULT 'sms', web_request_id TEXT);
+  receive_method TEXT NOT NULL DEFAULT 'sms', web_request_id TEXT, phone_sent_at INTEGER);
 CREATE TABLE IF NOT EXISTS topups(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER,
   amount INTEGER, status TEXT, created INTEGER);
 """)
@@ -88,6 +91,7 @@ for column, definition in (
     ("duration_days", "INTEGER NOT NULL DEFAULT 0"),
     ("receive_method", "TEXT NOT NULL DEFAULT 'sms'"),
     ("web_request_id", "TEXT"),
+    ("phone_sent_at", "INTEGER"),
 ):
     try:
         db.execute(f"ALTER TABLE orders ADD COLUMN {column} {definition}")
@@ -143,6 +147,7 @@ def debit_balance_order(order_id: int, user_id: int, amount: int) -> tuple[str, 
 class St(StatesGroup):
     topup_amount = State()
     give_number = State()
+    give_code = State()
     choose_receive_method = State()
     rent_days = State()
 
@@ -316,7 +321,7 @@ async def start(m: Message, state: FSMContext):
     q("INSERT OR IGNORE INTO users(id,name) VALUES(?,?)", (m.from_user.id, m.from_user.full_name))
     if payload == "topup":
         await state.set_state(St.topup_amount)
-        return await m.answer("💳 Пополнение баланса\n\nВведи сумму в рублях, например 500:", reply_markup=MENU)
+        return await m.answer(f"💳 Пополнение баланса\n\nМинимальная сумма — {MIN_TOPUP_RUB} ₽. Введи сумму пополнения:", reply_markup=MENU)
     if payload == "balance":
         bal = q("SELECT balance FROM users WHERE id=?", (m.from_user.id,)).fetchone()[0]
         kb = InlineKeyboardBuilder()
@@ -454,14 +459,19 @@ async def choose_receive_method(c: CallbackQuery, state: FSMContext):
     receive_label = "SMS" if receive_method == "sms" else "звонок"
     await c.message.answer(
         f"<b>Заказ #{oid}</b>\nСтрана: {flag(code)} {CMAP[code]}\nПриложение: {html.escape(app)}\n"
-        f"Тип: {description}\nПолучение кода: {receive_label}\nЦена: <b>{price} ₽</b>",
+        f"Тип: {description}\nПолучение кода: {receive_label}\nЦена: <b>{price} ₽</b>\n\n"
+        "⏱️ После отправки номер действует 20 минут. Оплачивай, если готов получить код сразу.",
         reply_markup=kb.as_markup(),
     )
     await c.answer()
 
 
 def get_order(oid):
-    return q("SELECT id,user_id,country,app,price,method,status,kind,duration_days,receive_method FROM orders WHERE id=?", (oid,)).fetchone()
+    return q(
+        "SELECT id,user_id,country,app,price,method,status,kind,duration_days,receive_method,phone_sent_at "
+        "FROM orders WHERE id=?",
+        (oid,),
+    ).fetchone()
 
 
 def order_text(o):
@@ -471,6 +481,55 @@ def order_text(o):
     kind_text = f" · аренда {days} дн." if kind == "rent" else " · покупка"
     receive_text = " · звонок" if receive == "call" else " · SMS"
     return f"#{o[0]} · {flag(o[2])} {CMAP.get(o[2], o[2])} · {html.escape(o[3])} · {o[4]} ₽{kind_text}{receive_text}"
+
+
+async def expire_order(oid: int, bot: Bot) -> bool:
+    db.execute("BEGIN IMMEDIATE")
+    order = db.execute(
+        "SELECT user_id,price,method,phone_sent_at FROM orders WHERE id=? AND status='number_sent'",
+        (oid,),
+    ).fetchone()
+    if not order or not order[3] or int(time.time()) - order[3] < NUMBER_LIFETIME_SECONDS:
+        db.rollback()
+        return False
+    uid, price, method, _sent_at = order
+    changed = db.execute(
+        "UPDATE orders SET status='expired' WHERE id=? AND status='number_sent'",
+        (oid,),
+    ).rowcount
+    if not changed:
+        db.rollback()
+        return False
+    if method == "balance":
+        db.execute("UPDATE users SET balance=balance+? WHERE id=?", (price, uid))
+    db.commit()
+    if method == "balance":
+        user_text = f"Срок номера по заказу #{oid} (20 минут) истёк. {price} ₽ вернулись на баланс."
+        admin_text = f"⌛ Заказ #{oid} истёк. {price} ₽ автоматически возвращены на баланс покупателя."
+    else:
+        user_text = f"Срок номера по заказу #{oid} (20 минут) истёк. Напиши владельцу, чтобы обсудить возврат."
+        admin_text = f"⌛ Заказ #{oid} истёк. Проверь перевод и верни покупателю {price} ₽ вручную."
+    try:
+        await bot.send_message(uid, user_text)
+        await bot.send_message(ADMIN_ID, admin_text)
+    except Exception:
+        logger.exception("Could not send expiry notice for order #%s", oid)
+    return True
+
+
+async def expiry_worker(bot: Bot):
+    while True:
+        cutoff = int(time.time()) - NUMBER_LIFETIME_SECONDS
+        stale_orders = q(
+            "SELECT id FROM orders WHERE status='number_sent' AND phone_sent_at IS NOT NULL AND phone_sent_at<=?",
+            (cutoff,),
+        ).fetchall()
+        for (oid,) in stale_orders:
+            try:
+                await expire_order(oid, bot)
+            except Exception:
+                logger.exception("Could not expire order #%s", oid)
+        await asyncio.sleep(30)
 
 
 async def notify_admin(bot: Bot, o, user, how):
@@ -615,7 +674,9 @@ async def pay_transfer(c: CallbackQuery):
     kb.button(text="❌ Отмена", callback_data=f"cancel:{oid}")
     kb.adjust(1)
     await c.message.edit_text(f"<b>Заказ #{oid}</b>\nПереведи <b>{o[4]} ₽</b>\n{html.escape(PAY_DETAILS)}\n\n"
-                              "После перевода нажми «Я оплатил».", reply_markup=kb.as_markup())
+                              "⏱️ После отправки номер действует 20 минут.\n"
+                              "После перевода нажми «Я оплатил». Владелец отдельно проверит поступление денег.",
+                              reply_markup=kb.as_markup())
     await c.answer()
 
 
@@ -642,10 +703,28 @@ async def admin_ok(c: CallbackQuery, state: FSMContext, bot: Bot):
         return await c.answer("Уже обработано", show_alert=True)
     await state.set_state(St.give_number)
     await state.update_data(oid=o[0])
-    await bot.send_message(o[1], f"✅ Заказ #{o[0]} подтверждён владельцем. Готовим номер.")
-    await c.message.edit_text(f"✅ Подтверждено: {order_text(o)}\n\nПришли следующим сообщением номер "
-                              "(и код, если нужно) — я отправлю клиенту.")
+    await bot.send_message(o[1], f"✅ Заказ #{o[0]} подтверждён владельцем. Готовим номер.\n\n"
+                           "После отправки номера у тебя будет 20 минут на получение кода.")
+    kb = InlineKeyboardBuilder()
+    kb.button(text="📞 Ввести номер", callback_data=f"phone:{o[0]}")
+    await c.message.edit_text(f"✅ Подтверждено: {order_text(o)}\n\n"
+                              "Пришли номер следующим сообщением. Номер будет у клиента 20 минут.",
+                              reply_markup=kb.as_markup())
     await c.answer()
+
+
+@dp.callback_query(F.data.startswith("phone:"), F.from_user.id == ADMIN_ID)
+async def enter_phone(c: CallbackQuery, state: FSMContext):
+    try:
+        oid = int(c.data.split(":", 1)[1])
+    except ValueError:
+        return await c.answer("Некорректный номер заказа.", show_alert=True)
+    o = get_order(oid)
+    if not o or o[6] != "confirmed":
+        return await c.answer("Заказ уже обработан или не найден.", show_alert=True)
+    await state.set_state(St.give_number)
+    await state.update_data(oid=oid)
+    await c.answer("Пришли номер следующим сообщением")
 
 
 @dp.message(St.give_number, F.from_user.id == ADMIN_ID)
@@ -658,13 +737,109 @@ async def give_number(m: Message, state: FSMContext, bot: Bot):
     if not o or o[6] != "confirmed":
         await state.clear()
         return await m.answer("Заказ уже обработан или не найден.")
-    cur = q("UPDATE orders SET status='done' WHERE id=? AND status='confirmed'", (oid,))
+    phone = (m.text or "").strip()
+    digits = re.sub(r"\D", "", phone)
+    if not re.fullmatch(r"[+0-9()\s.-]+", phone) or not 5 <= len(digits) <= 18:
+        return await m.answer("Пришли только номер телефона (можно с +, пробелами или скобками).")
+    sent_at = int(time.time())
+    cur = q("UPDATE orders SET status='number_sent',phone_sent_at=? WHERE id=? AND status='confirmed'", (sent_at, oid))
     if not cur.rowcount:
         await state.clear()
         return await m.answer("Заказ уже обработан.")
-    await bot.send_message(o[1], f"✅ Заказ #{oid} выполнен!\n\n{html.escape(m.text or '')}")
-    await m.answer("Отправлено клиенту.")
+    receive_text = "SMS" if o[9] == "sms" else "звонок"
+    customer_kb = InlineKeyboardBuilder()
+    wait_label = "⌛ SMS ещё не пришло" if o[9] == "sms" else "⌛ Звонок ещё не поступил"
+    customer_kb.button(text=wait_label, callback_data=f"codewait:{oid}")
+    customer_kb.adjust(1)
+    try:
+        await bot.send_message(
+            o[1],
+            f"📲 <b>Номер по заказу #{oid}</b>\n\n<code>{html.escape(phone)}</code>\n\n"
+            f"⏱️ Номер действует 20 минут с момента отправки. Ожидай {receive_text}.\n"
+            "Если код не приходит, нажми кнопку ниже — я сообщу владельцу.",
+            reply_markup=customer_kb.as_markup(),
+        )
+    except Exception as exc:
+        q("UPDATE orders SET status='confirmed',phone_sent_at=NULL WHERE id=? AND status='number_sent'", (oid,))
+        logger.warning("Could not deliver phone for order #%s (%s)", oid, type(exc).__name__)
+        await state.clear()
+        return await m.answer("Не получилось отправить номер покупателю. Заказ оставлен активным — нажми «Ввести номер» и попробуй ещё раз.")
+    admin_kb = InlineKeyboardBuilder()
+    admin_kb.button(text="🔢 Отправить код", callback_data=f"code:{oid}")
+    await bot.send_message(ADMIN_ID, f"📲 Номер для заказа #{oid} отправлен покупателю.\n"
+                           f"Действует 20 минут. Когда получишь {receive_text}, нажми кнопку и пришли код.",
+                           reply_markup=admin_kb.as_markup())
+    await m.answer(f"Номер отправлен покупателю по заказу #{oid}. Код пришли отдельным шагом кнопкой ниже.")
     await state.clear()
+
+
+@dp.callback_query(F.data.startswith("code:"), F.from_user.id == ADMIN_ID)
+async def enter_code(c: CallbackQuery, state: FSMContext, bot: Bot):
+    try:
+        oid = int(c.data.split(":", 1)[1])
+    except ValueError:
+        return await c.answer("Некорректный номер заказа.", show_alert=True)
+    o = get_order(oid)
+    if not o or o[6] != "number_sent":
+        return await c.answer("Заказ уже обработан или срок номера истёк.", show_alert=True)
+    if not o[10] or int(time.time()) - o[10] >= NUMBER_LIFETIME_SECONDS:
+        await c.answer("20 минут истекли. Код отправить нельзя.", show_alert=True)
+        await expire_order(oid, bot)
+        return
+    await state.set_state(St.give_code)
+    await state.update_data(oid=oid)
+    await c.answer("Пришли SMS-код следующим сообщением")
+
+
+@dp.message(St.give_code, F.from_user.id == ADMIN_ID)
+async def give_code(m: Message, state: FSMContext, bot: Bot):
+    oid = (await state.get_data()).get("oid")
+    if not oid:
+        await state.clear()
+        return await m.answer("Заказ для кода не выбран. Открой сообщение по заказу и нажми «Отправить код».")
+    o = get_order(oid)
+    if not o or o[6] != "number_sent":
+        await state.clear()
+        return await m.answer("Заказ уже обработан или срок номера истёк.")
+    if not o[10] or int(time.time()) - o[10] >= NUMBER_LIFETIME_SECONDS:
+        await state.clear()
+        await expire_order(oid, bot)
+        return await m.answer("20 минут истекли. Заказ отмечен как просроченный.")
+    code = (m.text or "").strip()
+    if not code or len(code) > 128:
+        return await m.answer("Пришли код текстом (до 128 символов).")
+    cur = q("UPDATE orders SET status='done' WHERE id=? AND status='number_sent'", (oid,))
+    if not cur.rowcount:
+        await state.clear()
+        return await m.answer("Заказ уже обработан.")
+    try:
+        await bot.send_message(o[1], f"✅ <b>Код для заказа #{oid}</b>\n\n<code>{html.escape(code)}</code>\n\nЗаказ выполнен.")
+    except Exception as exc:
+        q("UPDATE orders SET status='number_sent' WHERE id=? AND status='done'", (oid,))
+        logger.warning("Could not deliver code for order #%s (%s)", oid, type(exc).__name__)
+        await state.clear()
+        return await m.answer("Не получилось доставить код. Заказ оставлен ожидающим — нажми «Отправить код» и попробуй ещё раз.")
+    await m.answer(f"Код отправлен покупателю по заказу #{oid}.")
+    await state.clear()
+
+
+@dp.callback_query(F.data.startswith("codewait:"))
+async def customer_code_wait(c: CallbackQuery, bot: Bot):
+    try:
+        oid = int(c.data.split(":", 1)[1])
+    except ValueError:
+        return await c.answer("Некорректный заказ.", show_alert=True)
+    o = get_order(oid)
+    if not o or o[1] != c.from_user.id:
+        return await c.answer("Это не твой заказ.", show_alert=True)
+    if o[6] != "number_sent":
+        return await c.answer("Заказ уже обработан или номер больше не действует.", show_alert=True)
+    if not o[10] or int(time.time()) - o[10] >= NUMBER_LIFETIME_SECONDS:
+        await expire_order(oid, bot)
+        return await c.answer("Время номера истекло.", show_alert=True)
+    receive_text = "SMS" if o[9] == "sms" else "звонок"
+    await bot.send_message(ADMIN_ID, f"⌛ Покупатель сообщает: {receive_text} ещё не поступил.\n{order_text(o)}")
+    await c.answer("Сообщил владельцу. Подожди немного.", show_alert=True)
 
 
 @dp.callback_query(F.data.startswith("no:"), F.from_user.id == ADMIN_ID)
@@ -700,14 +875,14 @@ async def balance(m: Message):
 @dp.callback_query(F.data == "topup")
 async def topup(c: CallbackQuery, state: FSMContext):
     await state.set_state(St.topup_amount)
-    await c.message.answer("Введи сумму пополнения в рублях (например 50):")
+    await c.message.answer(f"Введи сумму пополнения в рублях. Минимум — {MIN_TOPUP_RUB} ₽:")
     await c.answer()
 
 
 @dp.message(St.topup_amount, F.text)
 async def topup_amount(m: Message, state: FSMContext):
-    if not m.text.isdigit() or not 1 <= int(m.text) <= 100000:
-        return await m.answer("Введи целое число, например 50.")
+    if not m.text or not m.text.isdigit() or not MIN_TOPUP_RUB <= int(m.text) <= 100000:
+        return await m.answer(f"Минимальное пополнение — {MIN_TOPUP_RUB} ₽. Введи целое число от {MIN_TOPUP_RUB} до 100000.")
     await state.clear()
     amount = int(m.text)
     tid = q("INSERT INTO topups(user_id,amount,status,created) VALUES(?,?,?,?)",
@@ -805,7 +980,16 @@ async def history(m: Message):
 
 async def main():
     logging.basicConfig(level=logging.INFO)
-    await dp.start_polling(Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML)))
+    async with Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML)) as bot:
+        expiry_task = asyncio.create_task(expiry_worker(bot))
+        try:
+            await dp.start_polling(bot)
+        finally:
+            expiry_task.cancel()
+            try:
+                await expiry_task
+            except asyncio.CancelledError:
+                pass
 
 
 if __name__ == "__main__":

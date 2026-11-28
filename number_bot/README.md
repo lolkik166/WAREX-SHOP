@@ -7,12 +7,13 @@ Telegram bot and Mini App shop for phone number order requests. The website send
 - Browse the country and app catalog.
 - Buy for 50 RUB or rent for 60 RUB per day (1–30 days).
 - Choose SMS or a voice call as the verification delivery method.
-- Pay from the internal balance or request a manual top-up.
+- Top up at least 50 RUB and pay from the internal balance.
 - Admin confirms a top-up only after checking the actual transfer.
-- Orders appear in the admin chat; an order is not fulfilled until the owner confirms and sends the number/code.
+- Orders appear in the admin chat. After accepting, the owner sends the phone number, then sends the received code as a separate step.
+- The number is available for 20 minutes after it is sent. If time expires, balance-paid orders are marked expired and refunded automatically; transfer payments require a manual refund.
 - Order history and status are available in the bot.
 
-The bot does not automatically source or deliver phone numbers. The owner handles each order manually. A user's “I paid” click only sends a review request; it never credits the balance by itself.
+The bot does not automatically source phone numbers or receive SMS from a carrier. The owner handles each order and enters the number/code manually. A user's “I paid” click only sends a review request; it never credits the balance by itself.
 
 ## Run locally on Windows
 
