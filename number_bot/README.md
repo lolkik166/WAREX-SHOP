@@ -1,0 +1,59 @@
+# WAREX Numbers bot
+
+Telegram bot and Mini App shop for phone number order requests. The website sends order data through Telegram Mini App `sendData`; the bot validates the Telegram sender, country, app, order type, rental duration, delivery method, and price before writing to the same SQLite database used by the bot. Client-provided prices and Telegram IDs are ignored.
+
+## What it does
+
+- Browse the country and app catalog.
+- Buy for 50 RUB or rent for 60 RUB per day (1–30 days).
+- Choose SMS or a voice call as the verification delivery method.
+- Pay from the internal balance or request a manual top-up.
+- Admin confirms a top-up only after checking the actual transfer.
+- Orders appear in the admin chat; an order is not fulfilled until the owner confirms and sends the number/code.
+- Order history and status are available in the bot.
+
+The bot does not automatically source or deliver phone numbers. The owner handles each order manually. A user's “I paid” click only sends a review request; it never credits the balance by itself.
+
+## Run locally on Windows
+
+1. Install Python 3.11 or newer.
+2. Open PowerShell in the `number_bot` folder.
+3. Create and activate a virtual environment:
+
+   ```powershell
+   py -3 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
+
+4. Install packages and create local settings:
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+
+5. Fill in `BOT_TOKEN`, `ADMIN_ID`, payment details, and channel settings in `.env`. Keep `.env` private.
+6. Start the bot with `python bot.py`. Stop it with `Ctrl+C` in the same terminal.
+
+The bot creates `bot.db` beside `bot.py` on first run. Keep this file to preserve balances and orders. Do not run two polling copies of the same bot token at once.
+
+## Channel subscription check
+
+Set `CHANNEL` to a resolvable public channel username (`@channel`) or numeric channel ID such as `-100...`. Add the bot as a channel administrator so Telegram allows it to check member status. `CHANNEL_URL` is the button users open. Invite links alone cannot be used by `getChatMember` to verify membership.
+
+## GitHub Pages Mini App
+
+The static website is published at:
+
+`https://lolkik166.github.io/WAREX-SHOP/numbers/`
+
+Set the same URL as `WEBAPP_URL` in the bot's local `.env`. The menu button opens the site inside Telegram. Orders are delivered to this bot over Telegram; there is no separate public order API. After changing the URL, restart the bot.
+
+For Telegram's app menu, the bot can also be configured in BotFather with the same HTTPS URL. The bot's own “🌐 Магазин номеров” keyboard button works without embedding a token in the page.
+
+## Deployment notes
+
+- GitHub Pages hosts the static front end only. The bot process must remain running on a PC or on a Python host for orders, top-ups, and status updates to be processed.
+- The SQLite database is local to the running bot; back it up while the bot is stopped.
+- Never publish `.env`, `bot.db`, `.venv`, or logs.
