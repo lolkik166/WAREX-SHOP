@@ -36,6 +36,20 @@ engine = _engine_for_url(get_settings().database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
+def ensure_telegram_product_photo_column() -> None:
+    """Add the bot photo reference to existing databases without losing products."""
+    if engine.dialect.name == "sqlite":
+        with engine.begin() as connection:
+            columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(products)")}
+            if "telegram_file_id" not in columns:
+                connection.exec_driver_sql("ALTER TABLE products ADD COLUMN telegram_file_id VARCHAR(255)")
+    elif engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "ALTER TABLE products ADD COLUMN IF NOT EXISTS telegram_file_id VARCHAR(255)"
+            )
+
+
 def get_db():
     session = SessionLocal()
     try:

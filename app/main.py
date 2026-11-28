@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import TelegramUser, admin_from_init_data, get_telegram_user
 from app.config import get_settings
-from app.database import Base, engine, get_db
+from app.database import Base, engine, ensure_telegram_product_photo_column, get_db
 from app.models import Order, Product
 from app.notifications import notify_new_order, notify_order_status
 from app.schemas import IdentityOut, OrderCreate, OrderOut, OrderStatusUpdate, ProductCreate, ProductOut, ProductPatch
@@ -22,6 +22,7 @@ settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
 logger = logging.getLogger(__name__)
 Base.metadata.create_all(bind=engine)
+ensure_telegram_product_photo_column()
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -219,6 +220,7 @@ async def upload_product_image(
         raise HTTPException(status_code=400, detail="Не удалось обработать изображение") from None
     old_image = product.image_path
     product.image_path = file_name
+    product.telegram_file_id = None
     product.updated_at = datetime.now(timezone.utc)
     db.commit()
     if old_image:
