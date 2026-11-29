@@ -57,19 +57,91 @@
     footer{border-top-color:#ffffff12}
     @media(max-width:850px){.shell{width:min(100% - 32px,700px)}.main-nav{margin-left:auto}.hero{grid-template-columns:1fr;gap:25px;padding-top:38px}.hero-card{min-height:220px}}
     @media(max-width:560px){.shell{width:calc(100% - 24px)}.topbar-inner{height:auto;min-height:62px;flex-wrap:wrap;padding:9px 0}.main-nav{order:3;width:100%;margin:0;justify-content:space-between;border-top:1px solid #ffffff0c;padding-top:5px}.main-nav a{padding:8px 9px;font-size:11px}.actions{margin-left:auto}.actions .button{font-size:10px}.hero{padding:28px 0 17px}.hero h1{font-size:39px;letter-spacing:-1.7px}.hero-card{min-height:170px}.form-panel{padding:17px 14px}.shop{gap:12px}}
+    /* WAREX's own compact shop cabinet layout. */
+    body{background:#0b0c10;background-image:radial-gradient(ellipse at 82% 0%,#5535a21c,transparent 35%);padding-bottom:1px}
+    .topbar{position:fixed;left:0;top:0;bottom:0;width:254px;height:100vh;padding-top:0;border:0;border-right:1px solid #ffffff10;border-radius:0;background:#101116;backdrop-filter:none;z-index:10}
+    .topbar-inner{width:100%;height:100%;min-height:100vh;margin:0;padding:25px 16px 18px;display:flex;align-items:stretch;justify-content:flex-start;flex-direction:column;gap:0}
+    .brand{padding:6px 7px 22px;border-bottom:1px solid #ffffff0e}
+    .brand-mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#8660ed,#556bd8);font-size:18px}
+    .brand small{font-size:8px;letter-spacing:2px}
+    .sidebar-label{margin:24px 8px 10px;color:#656673;font-size:9px;font-weight:850;letter-spacing:1.5px}
+    .main-nav{display:flex;align-items:stretch;flex-direction:column;gap:5px;width:100%;margin:0}
+    .main-nav a{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid transparent;border-radius:11px;color:#9899a5;font-size:12px;font-weight:700}
+    .main-nav a:before{display:grid;width:20px;place-items:center;color:#858694;font-size:15px}
+    .main-nav a[href="#order"]:before{content:"▦"}.main-nav a[href="#steps"]:before{content:"◷"}.main-nav a[href*="t.me"]:before{content:"↗"}
+    .main-nav a:first-child{border-color:#8b69ec24;background:linear-gradient(100deg,#8660ed1b,#5c70df0b);color:#e2d9ff}
+    .main-nav a:first-child:before{color:#b59aff}
+    .main-nav a:hover{background:#ffffff08;color:#f2effb}
+    .actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:13px}
+    .actions .button{justify-content:flex-start;min-height:43px;padding:0 13px}
+    .actions .button.primary{justify-content:center}
+    .sidebar-support{margin-top:auto;padding:15px 13px;border:1px solid #ffffff10;border-radius:14px;background:linear-gradient(145deg,#181821,#14151a)}
+    .sidebar-support span{display:block;color:#858593;font-size:9px;font-weight:800;letter-spacing:1.1px}
+    .sidebar-support strong{display:block;margin-top:10px;font-size:13px}
+    .sidebar-support p{margin:5px 0 12px;color:#9999a5;font-size:11px;line-height:1.5}
+    .sidebar-support a{color:#bba8ff;font-size:11px;font-weight:750;text-decoration:none}
+    main.shell,footer .shell{width:min(1160px,calc(100vw - 254px - 80px));margin-left:max(286px,calc(254px + (100vw - 254px - 1160px)/2));margin-right:auto}
+    .hero{grid-template-columns:minmax(0,1fr) minmax(285px,.72fr);gap:32px;padding:48px 0 25px}
+    .hero h1{font-size:clamp(36px,4vw,51px);line-height:1.08;letter-spacing:-1.9px}
+    .hero-card{min-height:252px;display:flex;align-items:stretch;justify-content:center;flex-direction:column;padding:22px;border:1px solid #aa8bff20;border-radius:19px;background:radial-gradient(circle at 92% 0%,#9a68ff20,transparent 38%),linear-gradient(145deg,#191922,#131419);box-shadow:0 22px 65px #0005}
+    .hero-card:before{content:none;display:none}
+    .price-head{display:flex;justify-content:space-between;align-items:center;color:#a9a8b4;font-size:9px;font-weight:850;letter-spacing:1.2px}
+    .price-live{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #72e2b01f;border-radius:20px;background:#72e2b00b;color:#a7e9c6;font-size:9px;letter-spacing:0}
+    .price-live:before{content:"";width:6px;height:6px;border-radius:50%;background:#70df9f;box-shadow:0 0 10px #70df9f}
+    .price-primary{display:flex;align-items:center;gap:15px;margin:24px 0 19px;padding:17px;border:1px solid #ffffff0f;border-radius:15px;background:#ffffff05}
+    .price-icon{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#8a63ee28,#536de326);font-size:23px}
+    .price-primary small,.price-primary strong{display:block}
+    .price-primary small{color:#a5a3b1;font-size:10px}
+    .price-primary strong{margin-top:3px;font-size:32px;line-height:1;letter-spacing:-1px}
+    .price-primary strong span{font-size:16px;color:#bcb5d0}
+    .price-details{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .price-details div{padding:11px 12px;border:1px solid #ffffff0d;border-radius:12px;background:#ffffff04}
+    .price-details small,.price-details b{display:block}
+    .price-details small{color:#8d8d9b;font-size:9px}
+    .price-details b{margin-top:5px;color:#e3e0ec;font-size:11px}
+    .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 0 8px}
+    .metric{display:flex;align-items:center;gap:12px;min-height:76px;padding:14px 16px;border:1px solid #ffffff10;border-radius:15px;background:linear-gradient(145deg,#15161c,#121318)}
+    .metric-icon{width:39px;height:39px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;background:#8c6df119;font-size:17px}
+    .metric strong,.metric small{display:block}
+    .metric strong{font-size:18px;letter-spacing:-.4px}
+    .metric small{margin-top:4px;color:#9696a3;font-size:10px}
+    .shop{grid-template-columns:minmax(0,1.32fr) minmax(260px,.68fr);gap:14px;padding:12px 0 22px}
+    .panel{border-radius:16px;background:linear-gradient(145deg,#17181e,#131419);box-shadow:0 12px 34px #0003}
+    .form-panel{padding:22px}
+    .panel-heading{align-items:center;padding-bottom:15px;border-bottom:1px solid #ffffff0d;margin-bottom:17px}
+    .panel-heading h2{font-size:19px}
+    .panel-heading p{font-size:11px}
+    .field select,.field input,.receive-option{background:#101116}
+    .summary{background:#1a1823;border-color:#a887ff1e}
+    .submit{border-radius:11px}
+    .balance-card{padding:19px;background:radial-gradient(circle at 92% 0%,#a26aff20,transparent 36%),linear-gradient(145deg,#201b2a,#17181d 72%)}
+    .balance-title{font-size:20px}
+    .steps{padding:19px}
+    .feature-grid{gap:11px;padding-top:5px}
+    .feature{padding:15px;border-radius:14px}
+    footer{margin-top:8px}
+    @media(max-width:960px){.topbar{position:sticky;inset:auto;width:100%;height:auto;padding-top:env(safe-area-inset-top);border-right:0;border-bottom:1px solid #ffffff10;background:#101116ed;backdrop-filter:blur(18px)}.topbar-inner{width:calc(100% - 36px);height:auto;min-height:72px;min-height:calc(72px + env(safe-area-inset-top));padding:10px 0;flex-direction:row;align-items:center;gap:12px}.brand{padding:0;border:0}.sidebar-label,.sidebar-support{display:none}.main-nav{flex-direction:row;align-items:center;justify-content:center;width:auto;margin:0 auto;gap:3px}.main-nav a{padding:9px 10px}.actions{display:flex;grid-template-columns:none;margin:0;gap:7px}.actions .button{min-height:39px;padding:0 10px}.actions .button.primary{justify-content:center}main.shell,footer .shell{width:calc(100% - 40px);max-width:900px;margin:0 auto}.hero{grid-template-columns:minmax(0,1fr) minmax(265px,.72fr);padding-top:38px}.shop{grid-template-columns:minmax(0,1.2fr) minmax(240px,.8fr)}}
+    @media(max-width:680px){.topbar-inner{width:calc(100% - 28px);min-height:62px;min-height:calc(62px + env(safe-area-inset-top));flex-wrap:wrap;padding:8px 0}.brand{font-size:12px}.brand-mark{width:34px;height:34px}.brand small{font-size:7px}.actions{margin-left:auto}.actions .button{min-height:35px;padding:0 9px;font-size:10px}.actions .button.balance{display:none}.main-nav{position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:12;display:flex;justify-content:space-around;width:auto;margin:0;padding:7px;border:1px solid #ffffff16;border-radius:17px;background:#17181eed;backdrop-filter:blur(20px);box-shadow:0 12px 35px #0008}.main-nav a{display:flex;flex:1;justify-content:center;flex-direction:column;gap:4px;padding:7px 4px;font-size:9px}.main-nav a:before{font-size:15px}body{padding-bottom:94px}main.shell,footer .shell{width:calc(100% - 26px)}.hero{grid-template-columns:1fr;gap:17px;padding:27px 0 17px}.hero h1{font-size:39px;letter-spacing:-1.6px}.hero-card{min-height:0;padding:17px}.price-primary{margin:15px 0 12px;padding:13px}.price-primary strong{font-size:27px}.price-icon{width:40px;height:40px}.metrics{gap:7px}.metric{min-height:73px;padding:9px 7px;gap:7px;flex-direction:column;align-items:flex-start}.metric-icon{width:28px;height:28px;border-radius:9px;font-size:14px}.metric strong{font-size:15px}.metric small{font-size:9px}.shop{grid-template-columns:1fr;gap:11px;padding-top:9px}.form-panel{padding:17px 14px}.side-stack{grid-template-columns:1fr}.feature-grid{grid-template-columns:1fr;padding-bottom:20px}.foot{align-items:flex-start;flex-direction:column}.fineprint{font-size:10px}}
   </style>
 </head>
 <body>
   <header class="topbar"><div class="shell topbar-inner">
     <a class="brand" href="#top" aria-label="WAREX NUMBERS"><span class="brand-mark">W</span><span>WAREX <span class="grad">NUMBERS</span><small>PHONE SHOP</small></span></a>
+    <div class="sidebar-label">МЕНЮ МАГАЗИНА</div>
     <nav class="main-nav" aria-label="Основная навигация"><a href="#order">Магазин</a><a href="#steps">Как заказать</a><a href="https://t.me/Warex_Shop" data-telegram>Поддержка</a></nav>
     <div class="actions"><a class="button soft balance" href="https://t.me/warexshop_bot?start=balance" data-telegram>💰 Баланс</a><a class="button primary small" href="https://t.me/warexshop_bot?start=topup" data-telegram>＋ Пополнить</a></div>
+    <div class="sidebar-support"><span>ЦЕНТР ПОДДЕРЖКИ</span><strong>Нужна помощь?</strong><p>Напиши нам в Telegram — поможем с заказом.</p><a href="https://t.me/Warex_Shop" data-telegram>Написать в поддержку ↗</a></div>
   </div></header>
   <main class="shell" id="top">
     <section class="hero">
-      <div><span class="eyebrow">✦ WAREX · TELEGRAM MINI APP</span><h1>Выбери страну.<br><span class="grad">Оформи номер.</span></h1><p class="lead">Укажи страну, приложение и способ получения кода. Заявка попадёт владельцу магазина в Telegram, а статус можно проверить в боте.</p><div class="hero-ctas"><a class="button primary" href="#order">🛍️ К выбору номера <span>↓</span></a><a class="button soft" href="https://t.me/warexshop_bot" data-telegram>🤖 Открыть бота</a></div><div class="notice" id="appNotice" role="status"></div></div>
-      <div class="hero-card" aria-hidden="true"><div class="halo"></div><div class="sim">📲</div><div class="float one">🌍 251 страна</div><div class="float two">📩 SMS · 📞 Звонок</div></div>
+      <div><span class="eyebrow">✦ WAREX · ЛИЧНЫЙ КАБИНЕТ</span><h1>Закажи номер<br><span class="grad">для своего сервиса.</span></h1><p class="lead">Выбери страну, приложение и способ получения кода. Создай заявку — продолжение и статус появятся в Telegram.</p><div class="hero-ctas"><a class="button primary" href="#order">＋ Создать заказ</a><a class="button soft" href="https://t.me/warexshop_bot" data-telegram>🤖 Открыть бота</a></div><div class="notice" id="appNotice" role="status"></div></div>
+      <div class="hero-card" aria-label="Тарифы магазина">
+        <div class="price-head"><span>ТАРИФЫ WAREX</span><span class="price-live">Сервис активен</span></div>
+        <div class="price-primary"><span class="price-icon">📲</span><div><small>Покупка номера</small><strong>50 <span>₽</span></strong></div></div>
+        <div class="price-details"><div><small>Аренда</small><b>60 ₽ / день</b></div><div><small>Получение кода</small><b>SMS или звонок</b></div></div>
+      </div>
     </section>
+    <section class="metrics" aria-label="Каталог магазина"><article class="metric"><span class="metric-icon">🌍</span><div><strong id="countryCount">—</strong><small>стран в каталоге</small></div></article><article class="metric"><span class="metric-icon">▦</span><div><strong id="appCount">—</strong><small>приложений</small></div></article><article class="metric"><span class="metric-icon">⚡</span><div><strong>2 способа</strong><small>SMS и звонок</small></div></article></section>
     <section class="shop" id="order" aria-label="Оформление заявки">
       <div class="panel form-panel">
         <div class="panel-heading"><div><h2>Создать заявку</h2><p>Выбери параметры номера и отправь запрос владельцу.</p></div><span class="live">Магазин</span></div>
@@ -112,7 +184,7 @@
       document.querySelectorAll("[data-kind]").forEach(button=>button.addEventListener("click",()=>{state.kind=button.dataset.kind;document.querySelectorAll("[data-kind]").forEach(b=>b.classList.toggle("active",b===button));document.getElementById("rentRow").classList.toggle("show",state.kind==="rent");refreshPrice()}));
       document.querySelectorAll("[data-receive]").forEach(button=>button.addEventListener("click",()=>{state.receive=button.dataset.receive;document.querySelectorAll("[data-receive]").forEach(b=>b.classList.toggle("active",b===button))}));
       daysInput.addEventListener("input",()=>{state.days=Number(daysInput.value);refreshPrice()});
-      async function loadCatalog(){try{const response=await fetch("./catalog.json",{cache:"no-cache"});if(!response.ok)throw new Error("catalog unavailable");const catalog=await response.json();state.countries=catalog.countries||[];state.apps=catalog.apps||[];countrySelect.replaceChildren(...state.countries.map(item=>{const option=document.createElement("option");option.value=item.code;option.textContent=`${item.flag||flag(item.code)}  ${item.name}`;return option}));appSelect.replaceChildren(...state.apps.map(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;return option}));const ru=state.countries.findIndex(c=>c.code==="RU");if(ru>=0)countrySelect.selectedIndex=ru;const telegram=state.apps.indexOf("Telegram");if(telegram>=0)appSelect.selectedIndex=telegram}catch{countrySelect.replaceChildren(new Option("Каталог временно недоступен",""));appSelect.replaceChildren(new Option("Попробуй открыть позже",""));showNotice("Не получилось загрузить каталог. Обнови страницу чуть позже.",true)}}
+      async function loadCatalog(){try{const response=await fetch("./catalog.json",{cache:"no-cache"});if(!response.ok)throw new Error("catalog unavailable");const catalog=await response.json();state.countries=catalog.countries||[];state.apps=catalog.apps||[];document.getElementById("countryCount").textContent=state.countries.length;document.getElementById("appCount").textContent=state.apps.length;countrySelect.replaceChildren(...state.countries.map(item=>{const option=document.createElement("option");option.value=item.code;option.textContent=`${item.flag||flag(item.code)}  ${item.name}`;return option}));appSelect.replaceChildren(...state.apps.map(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;return option}));const ru=state.countries.findIndex(c=>c.code==="RU");if(ru>=0)countrySelect.selectedIndex=ru;const telegram=state.apps.indexOf("Telegram");if(telegram>=0)appSelect.selectedIndex=telegram}catch{countrySelect.replaceChildren(new Option("Каталог временно недоступен",""));appSelect.replaceChildren(new Option("Попробуй открыть позже",""));showNotice("Не получилось загрузить каталог. Обнови страницу чуть позже.",true)}}
       submit.addEventListener("click",()=>{const country=countrySelect.value,app=appSelect.value,appIndex=state.apps.indexOf(app);if(!country||appIndex<0){showNotice("Сначала дождись загрузки каталога и выбери страну с приложением.",true);return}if(!window.crypto?.getRandomValues){showNotice("Не удалось создать номер заявки. Обнови страницу и повтори.",true);return}const nonce=[...crypto.getRandomValues(new Uint8Array(8))].map(byte=>byte.toString(16).padStart(2,"0")).join("");const days=state.kind==="rent"?state.days:0;const payload=`o_${country}${appIndex.toString(16).padStart(2,"0")}${state.kind==="rent"?"r":"b"}${String(days).padStart(2,"0")}${state.receive==="call"?"c":"s"}${nonce}`;const url=`${BOT_URL}?start=${payload}`;showNotice("Открываю бота. Если появится кнопка «Запустить», нажми её — бот проверит баланс и создаст заявку.");linkToTelegram(url)});
       loadCatalog();refreshPrice();
     })();
